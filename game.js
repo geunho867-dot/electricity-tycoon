@@ -8,11 +8,14 @@ const AREAS = [
   {id:"shops",name:"상업지구",type:"상업 지역",icon:"🏬",demand:220,price:145,population:260},
   {id:"apartments",name:"아파트 단지",type:"주거 지역",icon:"🏢",demand:160,price:120,population:350},
   {id:"factory",name:"산업단지",type:"산업 지역",icon:"🏭",demand:210,price:155,population:90},
-  {id:"office",name:"업무지구",type:"업무 지역",icon:"🏙️",demand:80,price:135,population:80}
+  {id:"office",name:"업무지구",type:"업무 지역",icon:"🏙️",demand:80,price:135,population:80},
+  {id:"harbor",name:"항만지구",type:"물류 지역",icon:"🚢",demand:260,price:165,population:180,unlockCost:300000},
+  {id:"university",name:"대학가",type:"교육 지역",icon:"🎓",demand:190,price:150,population:520,unlockCost:650000},
+  {id:"newtown",name:"신도시",type:"복합 주거 지역",icon:"🌆",demand:420,price:175,population:1200,unlockCost:1200000}
 ];
 const initialState = () => ({
   money:500000, stock:0, marketPrice:70, revenue:0, spent:0, bought:0, supplied:0,
-  reputation:0, efficiency:1, totalRevenue:0, areas:Object.fromEntries(AREAS.map(a=>[a.id,0])),
+  reputation:0, efficiency:1, totalRevenue:0, unlockedAreas:["homes","shops","apartments","factory","office"], areas:Object.fromEntries(AREAS.map(a=>[a.id,0])), contractWins:0,
   history:[], day:1, pendingRequests:Array.from({length:12},(_,i)=>makeRequest(i+1)), nextRequestId:13
 });
 let state = loadState();
@@ -26,7 +29,7 @@ function loadState(){
   const raw=localStorage.getItem(SAVE_KEY);
   if(!raw)return initialState();
   const parsed=JSON.parse(raw), defaults=initialState();
-  const loaded={...defaults,...parsed,areas:{...defaults.areas,...(parsed.areas||{})}};
+  const loaded={...defaults,...parsed,areas:{...defaults.areas,...(parsed.areas||{})},unlockedAreas:Array.isArray(parsed.unlockedAreas)?parsed.unlockedAreas:defaults.unlockedAreas};
   loaded.pendingRequests=Array.isArray(parsed.pendingRequests)?parsed.pendingRequests.filter(r=>!r.emergency||r.expiresAt>Date.now()):Array.from({length:12},(_,i)=>makeRequest(i+1));
   loaded.nextRequestId=parsed.nextRequestId||loaded.pendingRequests.length+1;
   return loaded;
@@ -109,21 +112,22 @@ function triggerEmergency(){
 }
 function renderAreas(){
  const root=document.getElementById("areaList");
- root.innerHTML=AREAS.map(a=>{
+ root.innerHTML=AREAS.filter(a=>state.unlockedAreas.includes(a.id)).map(a=>{
   const delivered=state.areas[a.id]||0, remaining=Math.max(0,a.demand-delivered), percent=Math.min(100,delivered/a.demand*100);
   const revenue=Math.floor(remaining*a.price*state.efficiency);
   return `<article class="area-card"><div class="area-top"><div class="area-name"><span class="area-icon">${a.icon}</span><div><h3>${a.name}</h3><small>${a.type}</small></div></div><span class="status ${remaining===0?"ok":""}">${remaining===0?"공급 완료":"전력 부족"}</span></div><div class="area-data"><div>필요 전력<b>${num(a.demand)} kWh</b></div><div>남은 수요<b>${num(remaining)} kWh</b></div><div>공급 단가<b>${money(a.price)}/kWh</b></div></div><div class="progress"><span style="width:${percent}%"></span></div><div class="area-actions"><small>예상 매출 ${money(revenue)}</small><button class="primary-btn supply-btn" data-area="${a.id}" ${remaining===0||state.stock<remaining?"disabled":""}>${remaining===0?"공급 완료":state.stock<remaining?"전력 부족":"전력 공급하기"}</button></div></article>`;
  }).join("");
  document.querySelectorAll(".supply-btn").forEach(btn=>btn.addEventListener("click",()=>supply(btn.dataset.area)));
- const shortage=AREAS.filter(a=>(state.areas[a.id]||0)<a.demand).length;
+ const shortage=AREAS.filter(a=>state.unlockedAreas.includes(a.id)&&(state.areas[a.id]||0)<a.demand).length;
  document.getElementById("shortageCount").textContent="부족 구역 "+shortage+"곳";
 }
 function render(){
  document.getElementById("money").textContent=money(state.money);
  document.getElementById("stock").textContent=num(state.stock)+" kWh";
  document.getElementById("level").textContent="Lv. "+(1+Math.floor(state.reputation/5));
- document.getElementById("population").textContent=num(AREAS.reduce((s,a)=>s+a.population,0))+"명";
- const demand=AREAS.reduce((s,a)=>s+a.demand,0), delivered=Object.values(state.areas).reduce((s,n)=>s+n,0);
+ const activeAreas=AREAS.filter(a=>state.unlockedAreas.includes(a.id));
+ document.getElementById("population").textContent=num(activeAreas.reduce((s,a)=>s+a.population,0))+"명";
+ const demand=activeAreas.reduce((s,a)=>s+a.demand,0), delivered=activeAreas.reduce((s,a)=>s+(state.areas[a.id]||0),0);
  document.getElementById("demand").textContent=num(demand)+" kWh";
  document.getElementById("supplyRate").textContent=Math.floor(delivered/demand*100)+"%";
  document.getElementById("todayRevenue").textContent=money(state.revenue);
@@ -139,7 +143,7 @@ function render(){
  document.getElementById("upgradeCost").textContent="업그레이드 비용 "+money(cost);
  document.getElementById("upgradeButton").disabled=state.money<cost;
  updatePurchase();
- renderAreas();renderRequests();renderHistory();save();
+ renderAreas();renderRequests();renderHistory();renderExpansion();renderCompetitors();save();
 }
 function updatePurchase(){const amount=Math.max(0,Math.floor(Number(document.getElementById("buyAmount").value)||0));document.getElementById("purchaseCost").textContent=money(amount*state.marketPrice);document.getElementById("buyButton").disabled=amount<100||state.money<amount*state.marketPrice}
 function buyPower(){
@@ -168,6 +172,46 @@ function upgrade(){
  addHistory("운영 효율 업그레이드","공급 수익 증가","-"+money(cost),false);
  toast("운영 효율이 향상됐습니다!");render();
 }
+
+function renderExpansion(){
+ const root=document.getElementById("expansionList");if(!root)return;
+ root.innerHTML=AREAS.filter(a=>!state.unlockedAreas.includes(a.id)).map(a=>`<article class="expansion-card"><div class="expansion-icon">${a.icon}</div><div class="expansion-info"><b>${a.name}</b><small>${a.type} · 인구 ${num(a.population)}명 · 수요 ${num(a.demand)} kWh</small><span>해금 비용 ${money(a.unlockCost)}</span></div><button class="primary-btn expand-btn" data-id="${a.id}" ${state.money<a.unlockCost?"disabled":""}>구역 해금</button></article>`).join("")||'<p class="empty">모든 구역을 확장했습니다!</p>';
+ root.querySelectorAll(".expand-btn").forEach(btn=>btn.addEventListener("click",()=>unlockArea(btn.dataset.id)));
+}
+function unlockArea(id){
+ const area=AREAS.find(a=>a.id===id);if(!area||state.unlockedAreas.includes(id))return;
+ if(state.money<area.unlockCost){toast("확장 자금이 부족합니다.");return}
+ state.money-=area.unlockCost;state.spent+=area.unlockCost;state.unlockedAreas.push(id);state.areas[id]=0;
+ addHistory(area.name+" 확장","새 도시 구역 해금","-"+money(area.unlockCost),false);
+ toast(area.name+" 확장 완료! 새 전력 수요가 생겼습니다.");render();
+}
+const RIVALS=[
+ {name:"푸른빛 에너지",icon:"🔷",base:8,tag:"저렴한 공급"},
+ {name:"한강 전력",icon:"🌊",base:14,tag:"대규모 공급"},
+ {name:"미래전력",icon:"🚀",base:20,tag:"첨단 운영"}
+];
+function renderCompetitors(){
+ const root=document.getElementById("competitorList");if(!root)return;
+ const rivals=RIVALS.map(r=>({...r,score:r.base+Math.floor(state.supplied/500)+Math.floor(state.reputation/3)}));
+ const rows=[{name:"우리 회사",icon:"⚡",tag:"플레이어",score:state.reputation+Math.floor(state.supplied/250),us:true},...rivals].sort((a,b)=>b.score-a.score);
+ root.innerHTML=rows.map((r,i)=>`<div class="rival-row ${r.us?"our-company":""}"><b>#${i+1} ${r.icon} ${r.name}</b><span>${r.tag}</span><strong>경쟁력 ${num(r.score)}</strong></div>`).join("");
+ const need=35+state.contractWins*10, reward=180000+state.contractWins*70000;
+ const score=state.reputation+Math.floor(state.supplied/250);
+ const btn=document.getElementById("contractButton");
+ document.getElementById("contractRequirement").textContent="필요 경쟁력 "+num(need)+" · 현재 "+num(score);
+ document.getElementById("contractReward").textContent=money(reward);
+ btn.disabled=score<need||state.money<50000||state.contractWins>=5;
+}
+function competeContract(){
+ const need=35+state.contractWins*10, score=state.reputation+Math.floor(state.supplied/250);
+ if(state.contractWins>=5){toast("현재 시즌의 계약을 모두 완료했습니다.");return}
+ if(state.money<50000||score<need){toast("계약 조건이 부족합니다.");return}
+ const reward=180000+state.contractWins*70000;
+ state.money-=50000;state.spent+=50000;state.money+=reward;state.revenue+=reward;state.totalRevenue+=reward;state.reputation+=4;state.contractWins++;
+ addHistory("대형 공급 계약 수주","경쟁 회사와의 계약 경쟁 승리","+ "+money(reward),true);
+ toast("계약 수주 성공! "+money(reward)+" 획득");render();
+}
+
 function renderHistory(){
  const root=document.getElementById("historyList");
  root.innerHTML=state.history.length?state.history.map(h=>`<div class="history-row"><div>${h.title}<small>${h.time} · ${h.detail}</small></div><b class="${h.positive?"positive":""}">${h.amount}</b></div>`).join(""):'<p class="empty">아직 거래 기록이 없습니다.</p>';
@@ -180,6 +224,7 @@ document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>
 document.getElementById("buyAmount").addEventListener("input",updatePurchase);
 document.getElementById("buyButton").addEventListener("click",buyPower);
 document.getElementById("upgradeButton").addEventListener("click",upgrade);
+document.getElementById("contractButton").addEventListener("click",competeContract);
 document.getElementById("resetButton").addEventListener("click",()=>{
  if(confirm("저장된 게임 데이터를 모두 초기화할까요?")){state=initialState();render();toast("게임 데이터가 초기화됐습니다.")}
 });
