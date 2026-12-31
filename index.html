@@ -36,7 +36,7 @@
             <div class="building tower"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><label>업무지구</label></div>
           </div>
           <div class="grid-line line-a"></div><div class="grid-line line-b"></div>
-          <div class="scene-caption"><span class="live-dot"></span> 전력망 연결 완료 <span>·</span> 5개 구역 운영 중</div>
+          <div class="scene-caption"><span class="live-dot"></span> 전력망 연결 완료 <span>·</span> 도시 전력망 운영 중</div>
         </div>
         <div class="city-summary">
           <div><span>도시 인구</span><b id="population">1,200명</b></div>
@@ -51,12 +51,13 @@
         <button class="tab" data-tab="market">🔌 전력 거래소</button>
         <button class="tab" data-tab="company">🏢 회사</button>
         <button class="tab" data-tab="expansion">🏙️ 도시 확장</button>
+        <button class="tab" data-tab="industry">🏗️ 산업 시스템</button>
         <button class="tab" data-tab="stats">📊 통계</button>
       </nav>
 
       <section id="supply" class="tab-page active">
         <div class="section-heading compact"><div><p class="eyebrow">POWER DELIVERY</p><h2>전력 공급 현황</h2><p class="subtext">전력이 부족한 구역에 전기를 공급해 수익을 얻으세요.</p></div><span class="badge badge-alert" id="shortageCount">부족 구역 5곳</span></div>
-        <div class="request-heading"><div><h3>📣 실시간 세대별 전력 부족 신고</h3><p>아파트 각 호실에서 들어오는 공급 요청입니다. 새 요청은 4초마다 들어옵니다.</p></div><span class="badge badge-alert" id="requestCount">대기 요청 12건</span></div><div id="requestList" class="request-grid"></div><div class="area-subheading"><h3>구역별 전력 현황</h3></div><div id="areaList" class="area-grid"></div>
+        <div class="request-heading"><div><h3>📣 실시간 세대별 전력 부족 신고</h3><p>아파트 각 호실에서 들어오는 공급 요청입니다. 새 요청은 0.75~10초 사이 무작위로 들어옵니다.</p></div><span class="badge badge-alert" id="requestCount">대기 요청 12건</span></div><div id="requestList" class="request-grid"></div><div class="area-subheading"><h3>구역별 전력 현황</h3></div><div id="areaList" class="area-grid"></div>
       </section>
 
       <section id="market" class="tab-page">
@@ -78,6 +79,15 @@
       <section id="expansion" class="tab-page">
         <div class="section-heading compact"><div><p class="eyebrow">CITY EXPANSION</p><h2>도시 확장</h2><p class="subtext">자금을 투자해 새로운 구역을 열고 더 많은 전력을 공급하세요.</p></div><span class="badge">최대 8개 구역</span></div>
         <div id="expansionList" class="expansion-list"></div>
+      </section>
+
+      <section id="industry" class="tab-page">
+        <div class="section-heading compact"><div><p class="eyebrow">CITY INDUSTRY</p><h2>도시·산업 운영</h2><p class="subtext">도시를 발전시키고 저장 설비와 공공 계약을 관리하세요.</p></div></div>
+        <div class="industry-grid">
+          <article class="industry-card panel"><span class="big-icon">🏙️</span><h3>도시 성장</h3><b id="buildingLevel">도시 발전 단계 1</b><p>전력 공급을 10회 완료할 때마다 도시가 성장하고 인구가 증가합니다.</p><div class="progress"><span id="buildingProgressBar" style="width:0%"></span></div><small id="buildingProgress">0/10회 공급 완료</small></article>
+          <article class="industry-card panel"><span class="big-icon">🔋</span><h3>배터리 저장소</h3><b id="batteryLevel">저장소 레벨 1</b><p>전력을 더 많이 비축해 가격이 오를 때도 공급할 수 있습니다.</p><b>최대 저장량 <span id="batteryCapacity">4,000 kWh</span></b><div class="industry-action"><small>확장 비용 <strong id="batteryUpgradeCost">₩ 200,000</strong></small><button id="batteryUpgradeButton" class="primary-btn">저장소 확장</button></div></article>
+          <article class="industry-card panel"><span class="big-icon">🏛️</span><h3>정부 전력 입찰</h3><b>공공기관 장기 공급 계약</b><p>누적 공급량 조건을 달성하면 입찰에 참여할 수 있습니다.</p><small id="bidRequirement">필요 누적 공급량 3,000 kWh</small><div class="industry-action"><small>예상 보상 <strong id="bidReward">₩ 500,000</strong></small><button id="bidButton" class="primary-btn">입찰 참여 (₩ 150,000)</button></div></article>
+        </div>
       </section>
 
       <section id="stats" class="tab-page">
