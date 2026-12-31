@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: electricity-tycoon
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
