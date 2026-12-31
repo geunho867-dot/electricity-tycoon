@@ -13,7 +13,7 @@ const AREAS = [
 const initialState = () => ({
   money:500000, stock:0, marketPrice:70, revenue:0, spent:0, bought:0, supplied:0,
   reputation:0, efficiency:1, totalRevenue:0, areas:Object.fromEntries(AREAS.map(a=>[a.id,0])),
-  history:[], day:1, pendingRequests:[], nextRequestId:1
+  history:[], day:1, pendingRequests:Array.from({length:12},(_,i)=>makeRequest(i+1)), nextRequestId:13
 });
 let state = loadState();
 function makeRequest(id){
