@@ -27,7 +27,7 @@ function loadState(){
   if(!raw)return initialState();
   const parsed=JSON.parse(raw), defaults=initialState();
   const loaded={...defaults,...parsed,areas:{...defaults.areas,...(parsed.areas||{})}};
-  loaded.pendingRequests=Array.isArray(parsed.pendingRequests)?parsed.pendingRequests:Array.from({length:12},(_,i)=>makeRequest(i+1));
+  loaded.pendingRequests=Array.isArray(parsed.pendingRequests)?parsed.pendingRequests.filter(r=>!r.emergency||r.expiresAt>Date.now()):Array.from({length:12},(_,i)=>makeRequest(i+1));
   loaded.nextRequestId=parsed.nextRequestId||loaded.pendingRequests.length+1;
   return loaded;
  }catch{return initialState()}
@@ -75,8 +75,8 @@ function renderRequests(){
  const root=document.getElementById("requestList");
  if(!root)return;
  root.innerHTML=state.pendingRequests.map(r=>`
-  <article class="request-card">
-   <div class="request-place"><span>🏢</span><div><b>${r.building} ${r.dong}동 ${r.floor}${String(r.unit).padStart(2,"0")}호</b><small>긴급 전력 공급 요청</small></div></div>
+  <article class="request-card ${r.emergency?"emergency-card":""}">
+   <div class="request-place"><span>${r.emergency?"🚨":"🏢"}</span><div><b>${r.emergency?r.building:r.building+" "+r.dong+"동 "+r.floor+String(r.unit).padStart(2,"0")+"호"}</b><small>${r.emergency?"긴급 정전 이벤트 · 제한 시간 45초":"긴급 전력 공급 요청"}</small></div></div>
    <div class="request-detail"><span>요청량 <b>${num(r.demand)} kWh</b></span><span>공급 보상 <b>${money(r.demand*r.price)}</b></span></div>
    <button class="primary-btn request-btn" data-id="${r.id}" ${state.stock<r.demand?"disabled":""}>${state.stock<r.demand?"전력 구매 필요":"즉시 공급"}</button>
   </article>`).join("");
@@ -90,16 +90,22 @@ function supplyRequest(id){
  if(state.stock<r.demand){toast("보유 전력이 부족합니다.");return}
  const earned=Math.floor(r.demand*r.price*state.efficiency);
  state.stock-=r.demand;state.money+=earned;state.revenue+=earned;state.totalRevenue+=earned;
- state.supplied+=r.demand;state.reputation+=1;state.pendingRequests.splice(index,1);
+ state.supplied+=r.demand;state.reputation+=r.emergency?5:1;state.pendingRequests.splice(index,1);
  addHistory(r.building+" "+r.dong+"동 "+r.floor+String(r.unit).padStart(2,"0")+"호","개별 전력 요청 "+num(r.demand)+" kWh","+ "+money(earned),true);
- toast("개별 세대 공급 완료! "+money(earned)+" 획득");
+ toast((r.emergency?"🚨 긴급 정전 복구 완료! ":"개별 세대 공급 완료! ")+money(earned)+" 획득");
  render();
 }
 function addIncomingRequest(){
- if(state.pendingRequests.length>=24)return;
- state.pendingRequests.push(makeRequest(state.nextRequestId++));
- renderRequests();
- save();
+ if(state.pendingRequests.length<24){state.pendingRequests.push(makeRequest(state.nextRequestId++));renderRequests();save()}
+ setTimeout(addIncomingRequest,750+Math.random()*9250);
+}
+function triggerEmergency(){
+ if(state.pendingRequests.some(r=>r.emergency)){setTimeout(triggerEmergency,15000);return}
+ const area=AREAS[Math.floor(Math.random()*AREAS.length)];
+ const r={id:state.nextRequestId++,building:"긴급 정전 · "+area.name,dong:0,floor:0,unit:0,demand:150+Math.floor(Math.random()*151),price:220+Math.floor(Math.random()*81),emergency:true,expiresAt:Date.now()+45000};
+ state.pendingRequests.unshift(r);toast("🚨 긴급 정전 발생! "+area.name+"에 전력을 공급하세요!");renderRequests();save();
+ setTimeout(()=>{const i=state.pendingRequests.findIndex(x=>x.id===r.id);if(i>=0){state.pendingRequests.splice(i,1);toast("긴급 정전 이벤트가 종료됐습니다.");renderRequests();save()}},45000);
+ setTimeout(triggerEmergency,45000+Math.random()*45000);
 }
 function renderAreas(){
  const root=document.getElementById("areaList");
@@ -178,4 +184,5 @@ document.getElementById("resetButton").addEventListener("click",()=>{
  if(confirm("저장된 게임 데이터를 모두 초기화할까요?")){state=initialState();render();toast("게임 데이터가 초기화됐습니다.")}
 });
 initCloud();
-setInterval(addIncomingRequest,4000);
+setTimeout(addIncomingRequest,750+Math.random()*9250);
+setTimeout(triggerEmergency,45000+Math.random()*45000);
