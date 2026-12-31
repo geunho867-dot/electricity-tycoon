@@ -132,4 +132,4 @@ document.getElementById("upgradeButton").addEventListener("click",upgrade);
 document.getElementById("resetButton").addEventListener("click",()=>{
  if(confirm("저장된 게임 데이터를 모두 초기화할까요?")){state=initialState();render();toast("게임 데이터가 초기화됐습니다.")}
 });
-render();
+initCloud();
