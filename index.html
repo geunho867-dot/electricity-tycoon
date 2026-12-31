@@ -50,6 +50,7 @@
         <button class="tab active" data-tab="supply">⚡ 전력 공급</button>
         <button class="tab" data-tab="market">🔌 전력 거래소</button>
         <button class="tab" data-tab="company">🏢 회사</button>
+        <button class="tab" data-tab="expansion">🏙️ 도시 확장</button>
         <button class="tab" data-tab="stats">📊 통계</button>
       </nav>
 
@@ -70,7 +71,13 @@
       <section id="company" class="tab-page">
         <div class="section-heading compact"><div><p class="eyebrow">YOUR COMPANY</p><h2>한빛 전력 주식회사</h2><p class="subtext">도시의 전력 공급을 책임지는 회사입니다.</p></div><span class="badge">운영 중</span></div>
         <div class="company-grid"><div class="company-card panel"><span class="big-icon">🏢</span><h3>회사 본사</h3><p>안정적인 전력 공급으로 회사를 성장시키세요.</p><b id="companyLevel">회사 레벨 1</b></div><div class="company-card panel"><span class="big-icon">⭐</span><h3>회사 평판</h3><p>공급을 완료하면 평판이 올라갑니다.</p><b id="reputation">평판 0</b></div><div class="company-card panel"><span class="big-icon">📈</span><h3>누적 공급량</h3><p>지금까지 도시에 전달한 전력입니다.</p><b id="totalSupplied">0 kWh</b></div></div>
+        <div class="competitor-panel panel"><h3>🏁 경쟁 회사 순위</h3><p>공급 실적과 평판을 바탕으로 경쟁력이 계산됩니다.</p><div id="competitorList"></div><div class="contract-box"><div><b>🏆 대형 공급 계약</b><small id="contractRequirement">필요 경쟁력 35</small><small>수주 보상 <strong id="contractReward">₩ 180,000</strong></small></div><button id="contractButton" class="primary-btn">계약 경쟁 (₩ 50,000)</button></div></div>
         <div class="upgrade-card panel"><div><h3>운영 효율 개선</h3><p>회사 운영비를 투자해 공급 수익을 높입니다.</p><small id="upgradeCost">업그레이드 비용 ₩ 100,000</small></div><button id="upgradeButton" class="secondary-btn">효율 업그레이드</button></div>
+      </section>
+
+      <section id="expansion" class="tab-page">
+        <div class="section-heading compact"><div><p class="eyebrow">CITY EXPANSION</p><h2>도시 확장</h2><p class="subtext">자금을 투자해 새로운 구역을 열고 더 많은 전력을 공급하세요.</p></div><span class="badge">최대 8개 구역</span></div>
+        <div id="expansionList" class="expansion-list"></div>
       </section>
 
       <section id="stats" class="tab-page">
