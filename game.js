@@ -98,6 +98,17 @@ function supplyRequest(id){
  toast((r.emergency?"🚨 긴급 정전 복구 완료! ":"개별 세대 공급 완료! ")+money(earned)+" 획득");
  render();
 }
+function updateMarketPrice(){
+ const previous=state.marketPrice;
+ const change=Math.floor(Math.random()*31)-15;
+ state.marketPrice=Math.max(35,Math.min(130,previous+change));
+ if(state.marketPrice!==previous){
+  const direction=state.marketPrice>previous?"상승":"하락";
+  toast("📈 도매 전력 시세 "+direction+" · "+money(state.marketPrice)+"/kWh");
+  render();
+ }
+ setTimeout(updateMarketPrice,12000+Math.random()*18000);
+}
 function addIncomingRequest(){
  if(state.pendingRequests.length<24){state.pendingRequests.push(makeRequest(state.nextRequestId++));renderRequests();save()}
  setTimeout(addIncomingRequest,750+Math.random()*9250);
