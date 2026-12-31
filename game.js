@@ -15,7 +15,7 @@ const AREAS = [
 ];
 const initialState = () => ({
   money:500000, stock:0, marketPrice:70, revenue:0, spent:0, bought:0, supplied:0,
-  reputation:0, efficiency:1, totalRevenue:0, unlockedAreas:["homes","shops","apartments","factory","office"], areas:Object.fromEntries(AREAS.map(a=>[a.id,0])), contractWins:0,
+  reputation:0, efficiency:1, totalRevenue:0, successfulDeliveries:0, batteryLevel:1, contractBids:0, unlockedAreas:["homes","shops","apartments","factory","office"], areas:Object.fromEntries(AREAS.map(a=>[a.id,0])), contractWins:0,
   history:[], day:1, pendingRequests:Array.from({length:12},(_,i)=>makeRequest(i+1)), nextRequestId:13
 });
 let state = loadState();
@@ -93,7 +93,7 @@ function supplyRequest(id){
  if(state.stock<r.demand){toast("보유 전력이 부족합니다.");return}
  const earned=Math.floor(r.demand*r.price*state.efficiency);
  state.stock-=r.demand;state.money+=earned;state.revenue+=earned;state.totalRevenue+=earned;
- state.supplied+=r.demand;state.reputation+=r.emergency?5:1;state.pendingRequests.splice(index,1);
+ state.supplied+=r.demand;state.successfulDeliveries=(state.successfulDeliveries||0)+1;state.reputation+=r.emergency?5:1;state.pendingRequests.splice(index,1);
  addHistory(r.building+" "+r.dong+"동 "+r.floor+String(r.unit).padStart(2,"0")+"호","개별 전력 요청 "+num(r.demand)+" kWh","+ "+money(earned),true);
  toast((r.emergency?"🚨 긴급 정전 복구 완료! ":"개별 세대 공급 완료! ")+money(earned)+" 획득");
  render();
@@ -137,7 +137,7 @@ function render(){
  document.getElementById("stock").textContent=num(state.stock)+" kWh";
  document.getElementById("level").textContent="Lv. "+(1+Math.floor(state.reputation/5));
  const activeAreas=AREAS.filter(a=>state.unlockedAreas.includes(a.id));
- document.getElementById("population").textContent=num(activeAreas.reduce((s,a)=>s+a.population,0))+"명";
+ document.getElementById("population").textContent=num(activeAreas.reduce((s,a)=>s+a.population,0)*(1+Math.floor((state.successfulDeliveries||0)/10)*0.1))+"명";
  const demand=activeAreas.reduce((s,a)=>s+a.demand,0), delivered=activeAreas.reduce((s,a)=>s+(state.areas[a.id]||0),0);
  document.getElementById("demand").textContent=num(demand)+" kWh";
  document.getElementById("supplyRate").textContent=Math.floor(delivered/demand*100)+"%";
@@ -154,13 +154,14 @@ function render(){
  document.getElementById("upgradeCost").textContent="업그레이드 비용 "+money(cost);
  document.getElementById("upgradeButton").disabled=state.money<cost;
  updatePurchase();
- renderAreas();renderRequests();renderHistory();renderExpansion();renderCompetitors();save();
+ renderAreas();renderRequests();renderHistory();renderExpansion();renderCompetitors();renderIndustry();save();
 }
 function updatePurchase(){const amount=Math.max(0,Math.floor(Number(document.getElementById("buyAmount").value)||0));document.getElementById("purchaseCost").textContent=money(amount*state.marketPrice);document.getElementById("buyButton").disabled=amount<100||state.money<amount*state.marketPrice}
 function buyPower(){
  const input=document.getElementById("buyAmount"), amount=Math.floor(Number(input.value)||0), cost=amount*state.marketPrice;
  if(amount<100){toast("최소 100 kWh부터 구매할 수 있어요.");return}
  if(cost>state.money){toast("보유 자금이 부족합니다.");return}
+ const capacity=2000+(state.batteryLevel||1)*2000;if(state.stock+amount>capacity){toast("저장 용량이 부족합니다. 배터리 저장소를 확장하세요.");return}
  state.money-=cost;state.stock+=amount;state.spent+=cost;state.bought+=amount;
  addHistory("전력 구매",num(amount)+" kWh 구매", "-"+money(cost),false);
  toast(num(amount)+" kWh 전력을 구매했습니다.");render();
@@ -172,7 +173,7 @@ function supply(id){
  if(state.stock<remaining){toast("전력이 부족합니다. 거래소에서 먼저 구매하세요.");return}
  const earned=Math.floor(remaining*area.price*state.efficiency);
  state.stock-=remaining;state.areas[id]=(state.areas[id]||0)+remaining;
- state.money+=earned;state.revenue+=earned;state.totalRevenue+=earned;state.supplied+=remaining;state.reputation+=1;
+ state.money+=earned;state.revenue+=earned;state.totalRevenue+=earned;state.supplied+=remaining;state.successfulDeliveries=(state.successfulDeliveries||0)+1;state.reputation+=1;
  addHistory(area.name+" 전력 공급",num(remaining)+" kWh 공급 완료","+ "+money(earned),true);
  toast(area.name+" 공급 완료! "+money(earned)+" 획득");render();
 }
@@ -223,6 +224,34 @@ function competeContract(){
  toast("계약 수주 성공! "+money(reward)+" 획득");render();
 }
 
+function renderIndustry(){
+ const level=1+Math.floor((state.successfulDeliveries||0)/10);
+ document.getElementById("buildingLevel").textContent="도시 발전 단계 "+level;
+ document.getElementById("buildingProgress").textContent=(state.successfulDeliveries||0)%10+"/10회 공급 완료";
+ document.getElementById("buildingProgressBar").style.width=((state.successfulDeliveries||0)%10*10)+"%";
+ document.getElementById("batteryCapacity").textContent=num(2000+(state.batteryLevel||1)*2000)+" kWh";
+ document.getElementById("batteryLevel").textContent="저장소 레벨 "+(state.batteryLevel||1);
+ const cost=200000*(state.batteryLevel||1);
+ document.getElementById("batteryUpgradeCost").textContent=money(cost);
+ document.getElementById("batteryUpgradeButton").disabled=state.money<cost;
+ const wins=state.contractBids||0, need=3000+wins*1500, reward=500000+wins*250000;
+ document.getElementById("bidRequirement").textContent="필요 누적 공급량 "+num(need)+" kWh · 현재 "+num(state.supplied)+" kWh";
+ document.getElementById("bidReward").textContent=money(reward);
+ document.getElementById("bidButton").disabled=state.supplied<need||state.money<150000||wins>=10;
+}
+function upgradeBattery(){
+ const cost=200000*(state.batteryLevel||1);if(state.money<cost)return;
+ state.money-=cost;state.spent+=cost;state.batteryLevel=(state.batteryLevel||1)+1;
+ addHistory("배터리 저장소 확장","저장 용량 증가","-"+money(cost),false);
+ toast("배터리 저장 용량이 증가했습니다!");render();
+}
+function bidGovernment(){
+ const wins=state.contractBids||0, need=3000+wins*1500, fee=150000, reward=500000+wins*250000;
+ if(wins>=10||state.supplied<need||state.money<fee){toast("입찰 조건을 충족하지 못했습니다.");return}
+ state.money-=fee;state.spent+=fee;state.money+=reward;state.revenue+=reward;state.totalRevenue+=reward;state.contractBids++;
+ state.reputation+=8;addHistory("정부 전력 입찰 성공","공공기관 장기 공급 계약","+"+money(reward),true);
+ toast("🏆 정부 입찰 성공! "+money(reward)+" 획득");render();
+}
 function renderHistory(){
  const root=document.getElementById("historyList");
  root.innerHTML=state.history.length?state.history.map(h=>`<div class="history-row"><div>${h.title}<small>${h.time} · ${h.detail}</small></div><b class="${h.positive?"positive":""}">${h.amount}</b></div>`).join(""):'<p class="empty">아직 거래 기록이 없습니다.</p>';
@@ -236,6 +265,8 @@ document.getElementById("buyAmount").addEventListener("input",updatePurchase);
 document.getElementById("buyButton").addEventListener("click",buyPower);
 document.getElementById("upgradeButton").addEventListener("click",upgrade);
 document.getElementById("contractButton").addEventListener("click",competeContract);
+document.getElementById("batteryUpgradeButton").addEventListener("click",upgradeBattery);
+document.getElementById("bidButton").addEventListener("click",bidGovernment);
 document.getElementById("resetButton").addEventListener("click",()=>{
  if(confirm("저장된 게임 데이터를 모두 초기화할까요?")){state=initialState();render();toast("게임 데이터가 초기화됐습니다.")}
 });
