@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://electricity-tycoon.onrender.com/sitemap.xml
