@@ -13,10 +13,25 @@ const AREAS = [
 const initialState = () => ({
   money:500000, stock:0, marketPrice:70, revenue:0, spent:0, bought:0, supplied:0,
   reputation:0, efficiency:1, totalRevenue:0, areas:Object.fromEntries(AREAS.map(a=>[a.id,0])),
-  history:[], day:1
+  history:[], day:1, pendingRequests:[], nextRequestId:1
 });
 let state = loadState();
-function loadState(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return initialState();const parsed=JSON.parse(raw);return {...initialState(),...parsed,areas:{...initialState().areas,...(parsed.areas||{})}}}catch{return initialState()}}
+function makeRequest(id){
+ const buildings=["한빛아파트","푸른마을아파트","센트럴파크아파트","별빛아파트","강변아파트","햇살아파트","시티뷰아파트","그린타운아파트","행복아파트","스카이아파트"];
+ const dong=1+Math.floor(Math.random()*8), floor=2+Math.floor(Math.random()*25), unit=[1,2,3,4][Math.floor(Math.random()*4)];
+ return {id,building:buildings[Math.floor(Math.random()*buildings.length)],dong,floor,unit,demand:20+Math.floor(Math.random()*61),price:125+Math.floor(Math.random()*41)};
+}
+function loadState(){
+ try{
+  const raw=localStorage.getItem(SAVE_KEY);
+  if(!raw)return initialState();
+  const parsed=JSON.parse(raw), defaults=initialState();
+  const loaded={...defaults,...parsed,areas:{...defaults.areas,...(parsed.areas||{})}};
+  loaded.pendingRequests=Array.isArray(parsed.pendingRequests)?parsed.pendingRequests:Array.from({length:12},(_,i)=>makeRequest(i+1));
+  loaded.nextRequestId=parsed.nextRequestId||loaded.pendingRequests.length+1;
+  return loaded;
+ }catch{return initialState()}
+}
 function save(){
  localStorage.setItem(SAVE_KEY,JSON.stringify(state));
  if(!cloudReady)return;
@@ -56,6 +71,36 @@ function money(n){return "₩ "+Math.floor(n).toLocaleString("ko-KR")}
 function num(n){return Math.floor(n).toLocaleString("ko-KR")}
 function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2300)}
 function addHistory(title,detail,amount,positive=true){state.history.unshift({title,detail,amount,positive,time:new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})});state.history=state.history.slice(0,12)}
+function renderRequests(){
+ const root=document.getElementById("requestList");
+ if(!root)return;
+ root.innerHTML=state.pendingRequests.map(r=>`
+  <article class="request-card">
+   <div class="request-place"><span>🏢</span><div><b>${r.building} ${r.dong}동 ${r.floor}${String(r.unit).padStart(2,"0")}호</b><small>긴급 전력 공급 요청</small></div></div>
+   <div class="request-detail"><span>요청량 <b>${num(r.demand)} kWh</b></span><span>공급 보상 <b>${money(r.demand*r.price)}</b></span></div>
+   <button class="primary-btn request-btn" data-id="${r.id}" ${state.stock<r.demand?"disabled":""}>${state.stock<r.demand?"전력 구매 필요":"즉시 공급"}</button>
+  </article>`).join("");
+ root.querySelectorAll(".request-btn").forEach(btn=>btn.addEventListener("click",()=>supplyRequest(Number(btn.dataset.id))));
+ document.getElementById("requestCount").textContent="대기 요청 "+state.pendingRequests.length+"건";
+}
+function supplyRequest(id){
+ const index=state.pendingRequests.findIndex(r=>r.id===id);
+ if(index<0)return;
+ const r=state.pendingRequests[index];
+ if(state.stock<r.demand){toast("보유 전력이 부족합니다.");return}
+ const earned=Math.floor(r.demand*r.price*state.efficiency);
+ state.stock-=r.demand;state.money+=earned;state.revenue+=earned;state.totalRevenue+=earned;
+ state.supplied+=r.demand;state.reputation+=1;state.pendingRequests.splice(index,1);
+ addHistory(r.building+" "+r.dong+"동 "+r.floor+String(r.unit).padStart(2,"0")+"호","개별 전력 요청 "+num(r.demand)+" kWh","+ "+money(earned),true);
+ toast("개별 세대 공급 완료! "+money(earned)+" 획득");
+ render();
+}
+function addIncomingRequest(){
+ if(state.pendingRequests.length>=24)return;
+ state.pendingRequests.push(makeRequest(state.nextRequestId++));
+ renderRequests();
+ save();
+}
 function renderAreas(){
  const root=document.getElementById("areaList");
  root.innerHTML=AREAS.map(a=>{
@@ -88,7 +133,7 @@ function render(){
  document.getElementById("upgradeCost").textContent="업그레이드 비용 "+money(cost);
  document.getElementById("upgradeButton").disabled=state.money<cost;
  updatePurchase();
- renderAreas();renderHistory();save();
+ renderAreas();renderRequests();renderHistory();save();
 }
 function updatePurchase(){const amount=Math.max(0,Math.floor(Number(document.getElementById("buyAmount").value)||0));document.getElementById("purchaseCost").textContent=money(amount*state.marketPrice);document.getElementById("buyButton").disabled=amount<100||state.money<amount*state.marketPrice}
 function buyPower(){
@@ -132,4 +177,4 @@ document.getElementById("upgradeButton").addEventListener("click",upgrade);
 document.getElementById("resetButton").addEventListener("click",()=>{
  if(confirm("저장된 게임 데이터를 모두 초기화할까요?")){state=initialState();render();toast("게임 데이터가 초기화됐습니다.")}
 });
-initCloud();
+initCloud();\nsetInterval(addIncomingRequest,4000);
