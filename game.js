@@ -1,4 +1,8 @@
 const SAVE_KEY = "electricity-tycoon-save-v1";
+const PLAYER_KEY = "electricity-tycoon-player-id";
+const API_BASE = "https://electricity-tycoon-api.onrender.com";
+let cloudReady = false;
+let cloudTimer = null;
 const AREAS = [
   {id:"homes",name:"주택가",type:"주거 지역",icon:"🏘️",demand:180,price:115,population:420},
   {id:"shops",name:"상업지구",type:"상업 지역",icon:"🏬",demand:220,price:145,population:260},
@@ -13,7 +17,41 @@ const initialState = () => ({
 });
 let state = loadState();
 function loadState(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return initialState();const parsed=JSON.parse(raw);return {...initialState(),...parsed,areas:{...initialState().areas,...(parsed.areas||{})}}}catch{return initialState()}}
-function save(){localStorage.setItem(SAVE_KEY,JSON.stringify(state))}
+function save(){
+ localStorage.setItem(SAVE_KEY,JSON.stringify(state));
+ if(!cloudReady)return;
+ clearTimeout(cloudTimer);
+ cloudTimer=setTimeout(async()=>{
+  try{await fetch(API_BASE+"/api/save/"+getPlayerId(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({state})})}
+  catch(error){console.warn("Cloud save failed",error)}
+ },450);
+}
+function getPlayerId(){
+ let id=localStorage.getItem(PLAYER_KEY);
+ if(!id){id=crypto.randomUUID();localStorage.setItem(PLAYER_KEY,id)}
+ return id;
+}
+async function initCloud(){
+ render();
+ try{
+  const response=await fetch(API_BASE+"/api/save/"+getPlayerId());
+  if(!response.ok)throw new Error("API "+response.status);
+  const data=await response.json();
+  if(data.state){
+   const defaults=initialState();
+   state={...defaults,...data.state,areas:{...defaults.areas,...(data.state.areas||{})}};
+  }
+  cloudReady=true;
+  render();
+  if(!data.state)save();
+  toast("클라우드 저장 연결 완료");
+ }catch(error){
+  console.warn("Cloud load failed",error);
+  cloudReady=true;
+  render();
+  toast("서버 연결 실패 · 이 기기에 임시 저장 중");
+ }
+}
 function money(n){return "₩ "+Math.floor(n).toLocaleString("ko-KR")}
 function num(n){return Math.floor(n).toLocaleString("ko-KR")}
 function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2300)}
